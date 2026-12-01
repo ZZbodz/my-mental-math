@@ -1,0 +1,465 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Mental Math">
+<title>Mental Math</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --text: #16191d; --muted: #6b7280; --line: #e3e6ea;
+    --accent: #2563eb; --accent-soft: #dbe7ff; --good: #15803d; --bad: #b91c1c; --warn: #b45309;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #111418; --card: #1a1e24; --text: #e8eaed; --muted: #9aa3ae; --line: #2b313a;
+      --accent: #6ea0ff; --accent-soft: #24324d; --good: #4ade80; --bad: #f87171; --warn: #fbbf24;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 16px 16px 48px; }
+  header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
+  h1 { font-size: 20px; margin: 0; }
+  nav { display: flex; gap: 4px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+  nav button { border: 0; background: none; color: var(--muted); padding: 6px 12px; border-radius: 7px; font: inherit; font-size: 14px; cursor: pointer; }
+  nav button.active { background: var(--accent-soft); color: var(--text); }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 18px; margin-bottom: 14px; }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  button.primary { background: var(--accent); color: #fff; border: 0; border-radius: 10px; padding: 12px 22px; font: inherit; font-weight: 600; cursor: pointer; }
+  button.secondary { background: none; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 9px 16px; font: inherit; cursor: pointer; }
+  input[type=number], input[type=text], select {
+    background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 9px; font: inherit; }
+  input[type=number] { width: 70px; }
+
+  /* game */
+  .bar { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .bar strong { color: var(--text); font-size: 18px; }
+  .problem { text-align: center; font-size: clamp(40px, 11vw, 64px); font-weight: 650; margin: 36px 0 18px; font-variant-numeric: tabular-nums; letter-spacing: .5px; }
+  #answer { display: block; margin: 0 auto 30px; width: min(260px, 100%); text-align: center; font-size: 32px; padding: 10px;
+    border-radius: 12px; border: 2px solid var(--line); background: var(--bg); color: var(--text); font-variant-numeric: tabular-nums; }
+  #answer:focus { outline: none; border-color: var(--accent); }
+  .center { text-align: center; }
+
+  /* settings */
+  .ops { display: grid; gap: 10px; }
+  .op { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .op label:first-child { min-width: 140px; font-weight: 600; }
+  .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+
+  /* stats */
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .tile { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+  .tile .v { font-size: 26px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .tile .k { font-size: 13px; color: var(--muted); }
+  canvas { width: 100%; height: 220px; display: block; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 7px 6px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 500; }
+  .scroll { overflow-x: auto; }
+  .pill { display: inline-block; font-size: 12px; padding: 1px 8px; border-radius: 99px; background: var(--accent-soft); }
+  .status { font-size: 13px; }
+  .status.ok { color: var(--good); } .status.err { color: var(--bad); } .status.pending { color: var(--warn); }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Mental Math</h1>
+    <nav>
+      <button data-view="play" class="active">Play</button>
+      <button data-view="stats">Stats</button>
+      <button data-view="settings">Settings</button>
+    </nav>
+  </header>
+
+  <!-- PLAY -->
+  <section id="view-play">
+    <div id="start" class="card center">
+      <p class="muted" id="start-desc"></p>
+      <button class="primary" id="start-btn">Start</button>
+      <p class="muted small">Answers are accepted as soon as they're correct, so you never need to press Enter. Press Esc to quit a run.</p>
+    </div>
+
+    <div id="game" class="card hidden">
+      <div class="bar"><span>Time <strong id="time">120</strong></span><span>Score <strong id="score">0</strong></span></div>
+      <div class="problem" id="problem"></div>
+      <input id="answer" inputmode="numeric" autocomplete="off" autocorrect="off" spellcheck="false" enterkeyhint="done">
+    </div>
+
+    <div id="result" class="hidden">
+      <div class="card center">
+        <div class="muted">Score</div>
+        <div style="font-size:56px;font-weight:700" id="r-score"></div>
+        <div class="muted" id="r-sub"></div>
+        <div class="status" id="r-sync"></div>
+        <p><button class="primary" id="again-btn">Play again</button></p>
+      </div>
+      <div class="card">
+        <h2>This run</h2>
+        <div class="tiles" id="r-ops"></div>
+        <h2>Slowest problems</h2>
+        <table><thead><tr><th>Problem</th><th>Time</th></tr></thead><tbody id="r-slow"></tbody></table>
+      </div>
+    </div>
+  </section>
+
+  <!-- STATS -->
+  <section id="view-stats" class="hidden">
+    <div class="row" style="justify-content:space-between;margin-bottom:12px">
+      <span class="status" id="s-sync"></span>
+      <span class="row">
+        <button class="secondary" id="refresh-btn">Refresh from Sheet</button>
+        <button class="secondary" id="csv-btn">Export CSV</button>
+      </span>
+    </div>
+    <div class="tiles" id="s-tiles"></div>
+    <div class="card">
+      <h2>Score over time <span class="muted small" id="chart-note"></span></h2>
+      <canvas id="chart"></canvas>
+    </div>
+    <div class="card">
+      <h2>Your weak spots <span class="muted small">(average time across all runs, at least 2 attempts)</span></h2>
+      <div class="scroll"><table><thead><tr><th>Problem</th><th>Avg time</th><th>Seen</th></tr></thead><tbody id="s-weak"></tbody></table></div>
+    </div>
+    <div class="card">
+      <h2>History</h2>
+      <div class="scroll"><table><thead><tr><th>Date</th><th>Score</th><th>Length</th><th>Avg / problem</th><th>Settings</th></tr></thead><tbody id="s-hist"></tbody></table></div>
+    </div>
+  </section>
+
+  <!-- SETTINGS -->
+  <section id="view-settings" class="hidden">
+    <div class="card">
+      <h2>Game</h2>
+      <div class="ops" id="ops"></div>
+      <div class="row" style="margin-top:14px">
+        <label>Duration
+          <select id="duration">
+            <option value="30">30 s</option><option value="60">60 s</option>
+            <option value="120">120 s</option><option value="300">300 s</option><option value="600">600 s</option>
+          </select>
+        </label>
+        <button class="secondary" id="defaults-btn">Reset to Zetamac defaults</button>
+      </div>
+      <p class="muted small">Only runs with the default settings (all four operations, default ranges, 120 s) count toward the "Best" and "Avg last 10" figures. Other runs are still saved.</p>
+    </div>
+    <div class="card">
+      <h2>Google Sheets sync</h2>
+      <p class="muted small">Paste the Web App URL from your Apps Script deployment (see README). It's stored only in this browser, never in the repo.</p>
+      <div class="row">
+        <input type="text" id="sheet-url" placeholder="https://script.google.com/macros/s/…/exec" style="flex:1;min-width:220px">
+      </div>
+      <div class="row" style="margin-top:10px">
+        <input type="text" id="sheet-token" placeholder="Secret token (optional)" style="flex:1;min-width:220px">
+        <button class="primary" id="save-sheet">Save &amp; test</button>
+      </div>
+      <p class="status" id="sheet-status"></p>
+    </div>
+  </section>
+</main>
+
+<script>
+(() => {
+  // ---------- storage helpers ----------
+  const LS = {
+    get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+    set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+  };
+  const $ = id => document.getElementById(id);
+
+  const DEFAULTS = {
+    duration: 120,
+    add: { on: true, a1: 2, a2: 100, b1: 2, b2: 100 },
+    sub: { on: true },               // reverse of addition
+    mul: { on: true, a1: 2, a2: 12, b1: 2, b2: 100 },
+    div: { on: true }                // reverse of multiplication
+  };
+  let settings = Object.assign(structuredClone(DEFAULTS), LS.get('mm.settings', {}));
+  let runs = LS.get('mm.runs', []);            // [{id,date,score,duration,ops,isDefault,problems:[[text,op,ms],...], synced}]
+  let sheet = LS.get('mm.sheet', { url: '', token: '' });
+
+  const saveRuns = () => LS.set('mm.runs', runs);
+  const isDefault = s => JSON.stringify({ ...s }) === JSON.stringify(DEFAULTS);
+  const opsLabel = s => ['add','sub','mul','div'].filter(o => s[o].on).map(o => ({add:'+',sub:'−',mul:'×',div:'÷'})[o]).join(' ');
+
+  // ---------- navigation ----------
+  document.querySelectorAll('nav button').forEach(b => b.onclick = () => show(b.dataset.view));
+  function show(v) {
+    if (v !== 'play' && running) endGame(true);
+    document.querySelectorAll('nav button').forEach(b => b.classList.toggle('active', b.dataset.view === v));
+    ['play','stats','settings'].forEach(x => $('view-' + x).classList.toggle('hidden', x !== v));
+    if (v === 'stats') renderStats();
+    if (v === 'play') resetPlay();
+  }
+
+  // ---------- problem generation ----------
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  function makeProblem() {
+    const ops = ['add','sub','mul','div'].filter(o => settings[o].on);
+    const op = ops[Math.floor(Math.random() * ops.length)];
+    const A = settings.add, M = settings.mul;
+    if (op === 'add' || op === 'sub') {
+      const x = rnd(A.a1, A.a2), y = rnd(A.b1, A.b2);
+      return op === 'add' ? { text: `${x} + ${y}`, ans: x + y, op } : { text: `${x + y} − ${x}`, ans: y, op };
+    }
+    const x = rnd(M.a1, M.a2), y = rnd(M.b1, M.b2);
+    return op === 'mul' ? { text: `${x} × ${y}`, ans: x * y, op } : { text: `${x * y} ÷ ${x}`, ans: y, op };
+  }
+
+  // ---------- game ----------
+  let running = false, cur, score, endAt, tick, problems, shownAt;
+  function resetPlay() {
+    $('start').classList.remove('hidden'); $('game').classList.add('hidden'); $('result').classList.add('hidden');
+    $('start-desc').textContent = `${settings.duration} seconds · ${opsLabel(settings)}${isDefault(settings) ? ' · Zetamac defaults' : ' · custom settings'}`;
+  }
+  function startGame() {
+    if (!['add','sub','mul','div'].some(o => settings[o].on)) { alert('Turn on at least one operation in Settings.'); return; }
+    running = true; score = 0; problems = [];
+    $('start').classList.add('hidden'); $('result').classList.add('hidden'); $('game').classList.remove('hidden');
+    $('score').textContent = 0;
+    endAt = performance.now() + settings.duration * 1000;
+    next();
+    $('answer').value = ''; $('answer').focus();
+    updateTime(); tick = setInterval(updateTime, 200);
+  }
+  function next() { cur = makeProblem(); $('problem').textContent = cur.text; shownAt = performance.now(); }
+  function updateTime() {
+    const left = Math.max(0, Math.ceil((endAt - performance.now()) / 1000));
+    $('time').textContent = left;
+    if (left <= 0) endGame(false);
+  }
+  $('answer').addEventListener('input', e => {
+    if (!running) return;
+    const v = e.target.value.trim();
+    if (v !== '' && Number(v) === cur.ans) {
+      problems.push([cur.text, cur.op, Math.round(performance.now() - shownAt)]);
+      score++; $('score').textContent = score;
+      e.target.value = ''; next();
+    }
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && running) { endGame(true); resetPlay(); }
+    else if (e.key === 'Enter' && !running && !$('view-play').classList.contains('hidden') && document.activeElement.tagName !== 'INPUT') startGame();
+  });
+  $('start-btn').onclick = startGame;
+  $('again-btn').onclick = startGame;
+
+  function endGame(aborted) {
+    if (!running) return;
+    running = false; clearInterval(tick);
+    $('answer').blur();
+    if (aborted) return;
+    const run = {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      date: new Date().toISOString(),
+      score, duration: settings.duration, ops: opsLabel(settings),
+      isDefault: isDefault(settings), problems, synced: false
+    };
+    runs.push(run); saveRuns();
+    showResult(run);
+    syncPending();
+  }
+
+  // ---------- results ----------
+  const fmtMs = ms => ms == null || isNaN(ms) ? '—' : (ms / 1000).toFixed(2) + ' s';
+  const avg = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
+  function opAverages(probs) {
+    const out = {};
+    for (const o of ['add','sub','mul','div']) out[o] = avg(probs.filter(p => p[1] === o).map(p => p[2]));
+    return out;
+  }
+  function showResult(run) {
+    $('game').classList.add('hidden'); $('result').classList.remove('hidden');
+    $('r-score').textContent = run.score;
+    const best = Math.max(0, ...runs.filter(r => r.isDefault && r.id !== run.id).map(r => r.score));
+    let sub = `${run.duration} s · ${fmtMs(avg(run.problems.map(p => p[2])))} per problem`;
+    if (run.isDefault && run.score > best && runs.filter(r => r.isDefault).length > 1) sub += ' · New best!';
+    $('r-sub').textContent = sub;
+    const oa = opAverages(run.problems);
+    const names = { add: 'Addition', sub: 'Subtraction', mul: 'Multiplication', div: 'Division' };
+    $('r-ops').innerHTML = Object.entries(oa).filter(([o]) => settings[o].on || oa[o] != null)
+      .map(([o, v]) => `<div class="tile"><div class="v">${fmtMs(v)}</div><div class="k">${names[o]} · ${run.problems.filter(p => p[1] === o).length} solved</div></div>`).join('');
+    $('r-slow').innerHTML = [...run.problems].sort((a, b) => b[2] - a[2]).slice(0, 5)
+      .map(p => `<tr><td>${p[0]}</td><td>${fmtMs(p[2])}</td></tr>`).join('') || '<tr><td colspan="2" class="muted">No problems solved</td></tr>';
+    setSyncStatus();
+  }
+
+  // ---------- Google Sheets sync ----------
+  function setSyncStatus(msg, cls) {
+    const pending = runs.filter(r => !r.synced).length;
+    let text, c;
+    if (msg) { text = msg; c = cls; }
+    else if (!sheet.url) { text = 'Saved in this browser only. Add a Google Sheet in Settings to sync.'; c = 'pending'; }
+    else if (pending) { text = `${pending} run(s) waiting to sync…`; c = 'pending'; }
+    else { text = 'Synced to Google Sheets ✓'; c = 'ok'; }
+    for (const id of ['r-sync', 's-sync']) { $(id).textContent = text; $(id).className = 'status ' + c; }
+  }
+  function toRow(r) {
+    const oa = opAverages(r.problems || []);
+    return {
+      token: sheet.token, id: r.id, date: r.date, score: r.score, duration_s: r.duration, ops: r.ops,
+      default_settings: r.isDefault, avg_ms: Math.round(avg((r.problems || []).map(p => p[2])) || 0),
+      add_avg_ms: oa.add && Math.round(oa.add), sub_avg_ms: oa.sub && Math.round(oa.sub),
+      mul_avg_ms: oa.mul && Math.round(oa.mul), div_avg_ms: oa.div && Math.round(oa.div),
+      problems: JSON.stringify(r.problems || [])
+    };
+  }
+  let syncing = false;
+  async function syncPending() {
+    if (!sheet.url || syncing) { setSyncStatus(); return; }
+    syncing = true;
+    try {
+      for (const r of runs.filter(r => !r.synced)) {
+        // text/plain avoids a CORS preflight, which Apps Script can't answer
+        const res = await fetch(sheet.url, { method: 'POST', body: JSON.stringify(toRow(r)), headers: { 'Content-Type': 'text/plain;charset=utf-8' } });
+        const j = await res.json();
+        if (!j.ok) throw new Error(j.error || 'Sheet rejected the run');
+        r.synced = true; saveRuns();
+      }
+      setSyncStatus();
+    } catch (e) {
+      setSyncStatus('Sync failed: ' + e.message + '. It will retry next time.', 'err');
+    } finally { syncing = false; }
+  }
+  async function pullFromSheet() {
+    if (!sheet.url) { setSyncStatus(); return; }
+    setSyncStatus('Loading from Google Sheets…', 'pending');
+    try {
+      const res = await fetch(sheet.url + '?token=' + encodeURIComponent(sheet.token || ''));
+      const j = await res.json();
+      if (!j.ok) throw new Error(j.error || 'Sheet error');
+      const byId = new Map(runs.map(r => [r.id, r]));
+      for (const row of j.rows) {
+        if (!row.id || byId.has(String(row.id))) { if (byId.has(String(row.id))) byId.get(String(row.id)).synced = true; continue; }
+        let probs = []; try { probs = JSON.parse(row.problems || '[]'); } catch {}
+        const r = { id: String(row.id), date: new Date(row.date).toISOString(), score: Number(row.score), duration: Number(row.duration_s),
+          ops: row.ops, isDefault: row.default_settings === true || row.default_settings === 'TRUE', problems: probs, synced: true };
+        runs.push(r); byId.set(r.id, r);
+      }
+      runs.sort((a, b) => a.date.localeCompare(b.date)); saveRuns();
+      await syncPending();
+      return true;
+    } catch (e) { setSyncStatus('Could not load from Sheet: ' + e.message, 'err'); return false; }
+  }
+
+  // ---------- stats ----------
+  function renderStats() {
+    setSyncStatus();
+    const def = runs.filter(r => r.isDefault);
+    const last10 = def.slice(-10).map(r => r.score);
+    const today = new Date().toDateString();
+    const tiles = [
+      ['Best', def.length ? Math.max(...def.map(r => r.score)) : '—'],
+      ['Avg last 10', last10.length ? avg(last10).toFixed(1) : '—'],
+      ['Runs', runs.length],
+      ['Today', runs.filter(r => new Date(r.date).toDateString() === today).length],
+    ];
+    $('s-tiles').innerHTML = tiles.map(([k, v]) => `<div class="tile"><div class="v">${v}</div><div class="k">${k}</div></div>`).join('');
+
+    // weak spots
+    const agg = new Map();
+    for (const r of runs) for (const [t, , ms] of r.problems || []) {
+      const a = agg.get(t) || { n: 0, sum: 0 }; a.n++; a.sum += ms; agg.set(t, a);
+    }
+    const weak = [...agg].filter(([, a]) => a.n >= 2).map(([t, a]) => [t, a.sum / a.n, a.n]).sort((a, b) => b[1] - a[1]).slice(0, 10);
+    $('s-weak').innerHTML = weak.map(([t, m, n]) => `<tr><td>${t}</td><td>${fmtMs(m)}</td><td>${n}</td></tr>`).join('')
+      || '<tr><td colspan="3" class="muted">Play a few more runs. A problem shows up here once you\'ve seen it twice.</td></tr>';
+
+    $('s-hist').innerHTML = [...runs].reverse().map(r => `<tr>
+      <td>${new Date(r.date).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}</td>
+      <td><strong>${r.score}</strong></td><td>${r.duration} s</td>
+      <td>${fmtMs(avg((r.problems || []).map(p => p[2])))}</td>
+      <td>${r.isDefault ? '<span class="pill">default</span>' : r.ops}${r.synced || !sheet.url ? '' : ' <span class="muted small">(unsynced)</span>'}</td></tr>`).join('')
+      || '<tr><td colspan="5" class="muted">No runs yet.</td></tr>';
+    drawChart(def.length ? def : runs, def.length ? 'default-settings runs' : 'all runs');
+  }
+
+  function drawChart(data, note) {
+    const c = $('chart'), dpr = window.devicePixelRatio || 1;
+    const W = c.clientWidth, H = c.clientHeight;
+    c.width = W * dpr; c.height = H * dpr;
+    const g = c.getContext('2d'); g.scale(dpr, dpr); g.clearRect(0, 0, W, H);
+    const cs = getComputedStyle(document.documentElement);
+    const col = n => cs.getPropertyValue(n).trim();
+    $('chart-note').textContent = data.length ? `· ${note}, dashed line = rolling average of 10` : '';
+    if (data.length < 1) { g.fillStyle = col('--muted'); g.font = '14px system-ui'; g.fillText('No runs yet', 10, 24); return; }
+    const pad = { l: 34, r: 10, t: 10, b: 22 };
+    const ys = data.map(r => r.score);
+    const max = Math.max(10, ...ys) * 1.1, min = 0;
+    const x = i => pad.l + (data.length === 1 ? (W - pad.l - pad.r) / 2 : i * (W - pad.l - pad.r) / (data.length - 1));
+    const y = v => pad.t + (1 - (v - min) / (max - min)) * (H - pad.t - pad.b);
+    g.strokeStyle = col('--line'); g.fillStyle = col('--muted'); g.font = '11px system-ui'; g.lineWidth = 1;
+    for (let k = 0; k <= 4; k++) {
+      const v = Math.round(max * k / 4); g.beginPath(); g.moveTo(pad.l, y(v)); g.lineTo(W - pad.r, y(v)); g.stroke();
+      g.fillText(v, 4, y(v) + 4);
+    }
+    g.fillText('run 1', pad.l, H - 6); const lbl = 'run ' + data.length; g.fillText(lbl, W - pad.r - g.measureText(lbl).width, H - 6);
+    // raw line
+    g.strokeStyle = col('--accent'); g.lineWidth = 2; g.beginPath();
+    ys.forEach((v, i) => i ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v))); g.stroke();
+    if (data.length <= 60) { g.fillStyle = col('--accent'); ys.forEach((v, i) => { g.beginPath(); g.arc(x(i), y(v), 2.5, 0, 7); g.fill(); }); }
+    // rolling avg
+    if (data.length >= 3) {
+      g.strokeStyle = col('--muted'); g.lineWidth = 1.5; g.setLineDash([4, 3]); g.beginPath();
+      ys.forEach((_, i) => { const w = ys.slice(Math.max(0, i - 9), i + 1); const v = avg(w); i ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v)); });
+      g.stroke(); g.setLineDash([]);
+    }
+  }
+  window.addEventListener('resize', () => { if (!$('view-stats').classList.contains('hidden')) renderStats(); });
+
+  // ---------- CSV ----------
+  $('csv-btn').onclick = () => {
+    const head = ['date','score','duration_s','ops','default_settings','avg_ms','add_avg_ms','sub_avg_ms','mul_avg_ms','div_avg_ms'];
+    const lines = [head.join(',')].concat(runs.map(r => { const o = toRow(r); return head.map(h => JSON.stringify(o[h] ?? '')).join(','); }));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([lines.join('\n')], { type: 'text/csv' }));
+    a.download = 'mental-math-history.csv'; a.click();
+  };
+  $('refresh-btn').onclick = async () => { await pullFromSheet(); renderStats(); };
+
+  // ---------- settings UI ----------
+  function renderSettings() {
+    const rangeOp = (o, name) => `<div class="op"><label><input type="checkbox" data-op="${o}" ${settings[o].on ? 'checked' : ''}> ${name}</label>
+      <span class="muted">(</span><input type="number" data-k="${o}.a1" value="${settings[o].a1}"> to <input type="number" data-k="${o}.a2" value="${settings[o].a2}"><span class="muted">)</span>
+      ${o === 'add' ? '+' : '×'} <span class="muted">(</span><input type="number" data-k="${o}.b1" value="${settings[o].b1}"> to <input type="number" data-k="${o}.b2" value="${settings[o].b2}"><span class="muted">)</span></div>`;
+    $('ops').innerHTML = rangeOp('add', 'Addition') +
+      `<div class="op"><label><input type="checkbox" data-op="sub" ${settings.sub.on ? 'checked' : ''}> Subtraction</label><span class="muted small">Addition problems in reverse</span></div>` +
+      rangeOp('mul', 'Multiplication') +
+      `<div class="op"><label><input type="checkbox" data-op="div" ${settings.div.on ? 'checked' : ''}> Division</label><span class="muted small">Multiplication problems in reverse</span></div>`;
+    $('duration').value = settings.duration;
+    $('ops').querySelectorAll('[data-op]').forEach(el => el.onchange = () => { settings[el.dataset.op].on = el.checked; persist(); });
+    $('ops').querySelectorAll('[data-k]').forEach(el => el.onchange = () => {
+      const [o, k] = el.dataset.k.split('.'); const n = parseInt(el.value, 10);
+      if (!isNaN(n)) settings[o][k] = n;
+      // keep ranges ordered
+      for (const p of ['a', 'b']) if (settings[o][p + '1'] > settings[o][p + '2']) [settings[o][p + '1'], settings[o][p + '2']] = [settings[o][p + '2'], settings[o][p + '1']];
+      persist(); renderSettings();
+    });
+    $('sheet-url').value = sheet.url; $('sheet-token').value = sheet.token;
+  }
+  const persist = () => LS.set('mm.settings', settings);
+  $('duration').onchange = () => { settings.duration = Number($('duration').value); persist(); };
+  $('defaults-btn').onclick = () => { settings = structuredClone(DEFAULTS); persist(); renderSettings(); };
+  $('save-sheet').onclick = async () => {
+    sheet = { url: $('sheet-url').value.trim(), token: $('sheet-token').value.trim() };
+    LS.set('mm.sheet', sheet);
+    if (!sheet.url) { $('sheet-status').textContent = 'Sync turned off.'; $('sheet-status').className = 'status'; return; }
+    $('sheet-status').textContent = 'Testing…'; $('sheet-status').className = 'status pending';
+    const ok = await pullFromSheet();
+    $('sheet-status').textContent = ok ? `Connected ✓ ${runs.length} run(s) in your history.` : 'Could not reach the sheet. Check the URL, the token, and that the deployment allows "Anyone".';
+    $('sheet-status').className = 'status ' + (ok ? 'ok' : 'err');
+  };
+
+  renderSettings(); resetPlay();
+  if (sheet.url) pullFromSheet();
+})();
+</script>
+</body>
+</html>
