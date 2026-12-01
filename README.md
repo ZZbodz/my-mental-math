@@ -37,7 +37,23 @@ Do this once on each device or browser you play on. The URL is stored only in yo
 
 The script creates a `Runs` tab with these columns: `id, date, score, duration_s, ops, default_settings, avg_ms, add_avg_ms, sub_avg_ms, mul_avg_ms, div_avg_ms, problems`. The `problems` column holds every problem from the run with its time in milliseconds.
 
-If you edit `Code.gs` later, go to **Deploy → Manage deployments → Edit → Version: New version**. This keeps the same URL.
+### Daily tab
+
+The script also builds a `Daily` tab. Type a date in the yellow cell `B1` (it defaults to today) to see:
+
+- that day's **top 3 scores**, with the time of day, average time per problem, and seconds per problem for each operation
+- the average for each operation across those 3 runs
+- your **weakest operation** (slowest on average) and your **strongest** one
+
+Only runs with the default settings are included, so a 30-second or custom-range practice run doesn't show up in your top 3.
+
+### Updating the script
+
+When `Code.gs` changes in this repo:
+
+1. Paste the new version over the old one in **Extensions → Apps Script**, and save.
+2. Pick `setup` in the function dropdown at the top and click **Run**. This repairs old rows and rebuilds the `Daily` tab. It's safe to run again.
+3. Go to **Deploy → Manage deployments**, click the pencil icon, set **Version** to *New version*, and click **Deploy**. This keeps the same URL, so you don't need to change anything in the app.
 
 ## Files
 
